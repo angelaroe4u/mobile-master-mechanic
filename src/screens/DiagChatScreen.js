@@ -741,18 +741,9 @@ export default function DiagChatScreen({ navigation, route }) {
           </View>
         </View>
 
-        {/* ── Accept as Is: small orange caution button, top-left of Hank image (80-94%) ── */}
-        {diag.confidence >= 80 && diag.confidence < 95 && !diag.done && !forceAccepted && (
-          <TouchableOpacity
-            onPress={handleAcceptAsIs}
-            disabled={loading}
-            style={[styles.acceptOverlayBtn, loading && { opacity: 0.4 }]}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.acceptOverlayIcon}>⚠</Text>
-            <Text style={styles.acceptOverlayLabel}>Accept</Text>
-          </TouchableOpacity>
-        )}
+        {/* Small overlay accept button removed — replaced by the prominent
+            full-width "Accept Diagnosis & Create Work Order" CTA in the chat
+            footer below (visible at 50%+ confidence). */}
         <View style={styles.confidenceRow}>
           <ConfidenceBar pct={diag.confidence} />
         </View>
@@ -840,21 +831,47 @@ export default function DiagChatScreen({ navigation, route }) {
                 </View>
               ) : null}
 
-              {/* ── "Accept Diagnosis" button at 95%+ (green, in footer) ── */}
-              {diag.confidence >= 95 && !diag.done && !forceAccepted && (
-                <TouchableOpacity
-                  onPress={handleAcceptAsIs}
-                  disabled={loading}
-                  style={[styles.acceptAsIsCta, styles.acceptAsIsCtaGreen, loading && { opacity: 0.5 }]}
-                >
-                  <Text style={[styles.acceptAsIsTitle, { color: COLORS.green }]}>
-                    Accept Diagnosis
-                  </Text>
-                  <Text style={styles.acceptAsIsSub}>
-                    Generate work order with current findings
-                  </Text>
-                </TouchableOpacity>
-              )}
+              {/* ── "Accept Diagnosis & Create Work Order" CTA ─────────────────
+                  Appears as soon as Hank is making actionable suggestions
+                  (confidence ≥ 50%). Stays visible all the way through 95%+
+                  so the user can pull the trigger whenever they're ready.
+                  - 50-79%: amber styling ("early — best guess so far")
+                  - 80-94%: orange styling ("strong — wrap it up?")
+                  - 95%+:    green styling ("complete — finalize")
+                  Same handler (handleAcceptAsIs) in all three cases.        */}
+              {diag.confidence >= 50 && !diag.done && !forceAccepted && (() => {
+                const tier = diag.confidence >= 95 ? "ready"
+                            : diag.confidence >= 80 ? "strong"
+                            : "early";
+                const tierColor = tier === "ready"  ? COLORS.green
+                                 : tier === "strong" ? COLORS.accent
+                                 : "#fbbf24"; // amber for early
+                const tierSub = tier === "ready"
+                  ? "Hank is finished — finalize and view your full work order."
+                  : tier === "strong"
+                  ? `Hank is at ${diag.confidence}% confidence — save now or keep going for a more refined diagnosis.`
+                  : `Hank is at ${diag.confidence}% — save the steps so far, you can keep diagnosing from the work order later.`;
+                return (
+                  <TouchableOpacity
+                    onPress={handleAcceptAsIs}
+                    disabled={loading}
+                    style={[
+                      styles.acceptAsIsCta,
+                      tier === "ready" && styles.acceptAsIsCtaGreen,
+                      { borderColor: tierColor, borderWidth: 2 },
+                      loading && { opacity: 0.5 },
+                    ]}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.acceptAsIsTitle, { color: tierColor }]}>
+                      Accept Diagnosis & Create Work Order
+                    </Text>
+                    <Text style={styles.acceptAsIsSub}>
+                      {tierSub}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })()}
             </>
           }
         />
