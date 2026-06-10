@@ -67,24 +67,53 @@ ensureLoaded();
 const genId = () => Math.random().toString(36).slice(2, 10);
 
 // ─── VEHICLE MATCHING ───────────────────────────────────────────────────────
-// Fuzzy match a vehicle description against the CURRENT USER'S garage vehicles.
-// Returns [] when no user is signed in so we never leak another user's data.
+// STRICT match a vehicle description against the CURRENT USER'S garage.
+// Production bug history: the old fuzzy matcher used `!v.year || v.year === year`
+// short-circuits, which meant any garage vehicle missing a field auto-matched
+// that field on the query side. A half-completed garage entry could falsely
+// "match" any new diagnosis (e.g. claiming a 1999 Mazda Protege5 was already
+// in the garage when no Mazda existed at all). It also conflated number vs
+// string year (1999 !== "1999"). We now require ALL THREE fields (year, make,
+// model) present and exact match on both sides. Returns [] when no user is
+// signed in so we never leak another user's data.
 export const findMatchingVehicles = (vehicleInfo) => {
   if (!vehicleInfo) return [];
   const uid = currentUid();
   if (!uid) return [];
-  const { year, make, model } = vehicleInfo;
-  if (!year && !make && !model) return [];
 
-  return vehicles.filter((v) => {
+  // Normalize the query side. Strings, trimmed, lowercase for make/model.
+  const qYear  = String(vehicleInfo.year  ?? "").trim();
+  const qMake  = String(vehicleInfo.make  ?? "").trim().toLowerCase();
+  const qModel = String(vehicleInfo.model ?? "").trim().toLowerCase();
+
+  // STRICT: require all three to even attempt a match. Without complete info,
+  // we never claim a match — better to skip the "is this the same vehicle?"
+  // prompt than to falsely flag one.
+  if (!qYear || !qMake || !qModel) {
+    if (typeof console !== "undefined") {
+      console.log("[garage] findMatchingVehicles: incomplete query, skipping", { qYear, qMake, qModel });
+    }
+    return [];
+  }
+
+  const matches = vehicles.filter((v) => {
     if (v.userId !== uid) return false;
-    const yearMatch = !year || !v.year || v.year === year;
-    const makeMatch = !make || !v.make || v.make.toLowerCase() === make.toLowerCase();
-    const modelMatch = !model || !v.model || v.model.toLowerCase() === model.toLowerCase();
-    // Require at least make+model to match, or all three
-    const hasEnoughInfo = (make && model) || (year && make) || (year && model);
-    return hasEnoughInfo && yearMatch && makeMatch && modelMatch;
+    const vYear  = String(v.year  ?? "").trim();
+    const vMake  = String(v.make  ?? "").trim().toLowerCase();
+    const vModel = String(v.model ?? "").trim().toLowerCase();
+    // Garage entry must ALSO have all three fields. A partially-filled vehicle
+    // never matches anything — it sits dormant until the user completes it.
+    if (!vYear || !vMake || !vModel) return false;
+    return vYear === qYear && vMake === qMake && vModel === qModel;
   });
+
+  if (typeof console !== "undefined") {
+    console.log(
+      `[garage] findMatchingVehicles: query=${qYear} ${qMake} ${qModel} -> ${matches.length} match(es) (scanned ${vehicles.filter(v => v.userId === uid).length} of user's vehicles)`,
+    );
+  }
+
+  return matches;
 };
 
 // ─── CRUD ───────────────────────────────────────────────────────────────────

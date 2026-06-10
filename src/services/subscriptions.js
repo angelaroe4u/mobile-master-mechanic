@@ -41,11 +41,13 @@ export const productLabel = (productId) => {
   return PRODUCT_LABELS[base] || "";
 };
 
-// API keys
-// Android: production key from RevenueCat dashboard (Mobile Master Mechanic Play Store app)
-// iOS: still using test key — swap when iOS app is set up in RevenueCat
+// API keys — both PRODUCTION keys from RevenueCat dashboard.
+// IMPORTANT: never use a key that starts with "test_" — RevenueCat's SDK
+// throws assertionFailure when it sees a test_ key in a production build.
+// Android key is provisioned for "Mobile Master Mechanic" Play Store app.
+// iOS key is provisioned for "Mobile Master Mechanic" App Store app.
 const REVCAT_API_KEY_ANDROID = "goog_KLrPTQLBsmNJrPuRNMAeaqhJiyw";
-const REVCAT_API_KEY_IOS = "appl_SAjqIYTRDxqjWnafucJVbeEYlWl";
+const REVCAT_API_KEY_IOS     = "appl_SAjqIYTRDxqjWnafucJVbeEYlWl";
 
 let _configured = false;
 
